@@ -3,115 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Date Difference Calculator</title>
+<title>Date Difference</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: system-ui, sans-serif; background: #f5f5f5; padding: 16px; }
-h1 { font-size: 1.3em; margin-bottom: 12px; }
-.fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 12px; }
-.field { display: flex; flex-direction: column; gap: 2px; }
-.field label { font-size: 0.8em; color: #555; }
-.field input { font-size: 1em; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; min-width: 140px; }
-button { padding: 8px 14px; font-size: 1em; border: 1px solid #ccc; border-radius: 4px; background: #fff; cursor: pointer; }
-button:hover { background: #eee; }
-#swap { font-size: 1.2em; padding: 8px 12px; }
-#result { margin-top: 12px; font-size: 1.1em; line-height: 1.6; white-space: pre-line; }
-#error { color: #c00; margin-top: 8px; font-size: 0.95em; }
+body { font-family: system-ui, sans-serif; background: #f5f5f5; color: #111; padding: 1.5rem; }
+h1 { font-size: 1.4rem; margin-bottom: 1rem; }
+label { display: block; font-size: 0.9rem; margin-bottom: 0.25rem; }
+input[type="date"] {
+  display: block; width: 100%; max-width: 240px;
+  padding: 0.5rem; margin-bottom: 1rem;
+  font-size: 1rem; border: 1px solid #ccc; border-radius: 4px;
+}
+#result { font-size: 1.2rem; margin-top: 0.5rem; min-height: 1.5em; }
 </style>
 </head>
 <body>
 <h1>Date Difference</h1>
-<div class="fields">
-  <div class="field">
-    <label for="start">Start date</label>
-    <input type="date" id="start">
-  </div>
-  <button id="swap" title="Swap dates">&#8645;</button>
-  <div class="field">
-    <label for="end">End date</label>
-    <input type="date" id="end">
-  </div>
-</div>
+
+<label for="start">Start date</label>
+<input type="date" id="start">
+
+<label for="end">End date</label>
+<input type="date" id="end">
+
 <div id="result"></div>
-<div id="error"></div>
 
 <script>
-const startInput = document.getElementById('start');
-const endInput = document.getElementById('end');
-const resultDiv = document.getElementById('result');
-const errorDiv = document.getElementById('error');
-const swapBtn = document.getElementById('swap');
-
-function parseDate(val) {
-  if (!val) return null;
-  const d = new Date(val + 'T00:00:00');
-  if (isNaN(d.getTime())) return null;
-  // Verify the date round-trips (catches 2026-02-30 etc.)
-  const y = d.getFullYear(), m = d.getMonth(), day = d.getDate();
-  const check = new Date(y, m, day);
-  if (check.getTime() !== d.getTime()) return null;
-  return d;
+function daysBetween(a, b) {
+  const ms = b.getTime() - a.getTime();
+  return Math.round(ms / 86400000);
 }
 
-function dayOfWeekLabel(d) {
-  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const i = d.getDay();
-  return days[i] + (i === 0 || i === 6 ? ' (weekend)' : ' (weekday)');
+function update() {
+  const s = document.getElementById('start').value;
+  const e = document.getElementById('end').value;
+  const r = document.getElementById('result');
+  if (!s || !e) { r.textContent = ''; return; }
+  const d = daysBetween(new Date(s), new Date(e));
+  r.textContent = d + ' day' + (d !== 1 ? 's' : '');
 }
 
-function calculate() {
-  errorDiv.textContent = '';
-  resultDiv.textContent = '';
-
-  const sd = parseDate(startInput.value);
-  const ed = parseDate(endInput.value);
-
-  if (!sd) { errorDiv.textContent = 'Invalid start date.'; return; }
-  if (!ed) { errorDiv.textContent = 'Invalid end date.'; return; }
-
-  const diffMs = ed.getTime() - sd.getTime();
-  const diffDays = Math.round(diffMs / 86400000);
-
-  if (diffDays === 0) {
-    resultDiv.textContent = 'Same day.';
-    return;
-  }
-
-  const absDays = Math.abs(diffDays);
-  const weeks = Math.floor(absDays / 7);
-  const remainingDays = absDays % 7;
-
-  // Approximate months: use the actual calendar months between the two dates
-  let months = 0;
-  const earlier = diffDays > 0 ? sd : ed;
-  const later = diffDays > 0 ? ed : sd;
-  let testDate = new Date(earlier);
-  while (true) {
-    const next = new Date(testDate.getFullYear(), testDate.getMonth() + 1, 0); // last day of next month
-    if (next.getTime() > later.getTime()) break;
-    months++;
-    testDate = next;
-  }
-  const remainingAfterMonths = absDays - (months > 0 ? Math.round((later.getTime() - new Date(earlier.getFullYear(), earlier.getMonth() + months, earlier.getDate()).getTime()) / 86400000) : 0);
-
-  let lines = [];
-  lines.push(absDays + ' day' + (absDays !== 1 ? 's' : ''));
-  if (weeks > 0) lines.push(weeks + ' week' + (weeks !== 1 ? 's' : '') + (remainingDays > 0 ? ' and ' + remainingDays + ' day' + (remainingDays !== 1 ? 's' : '') : ''));
-  if (months > 0) lines.push(months + ' month' + (months !== 1 ? 's' : ''));
-  lines.push('End date: ' + dayOfWeekLabel(ed));
-
-  resultDiv.textContent = lines.join('\n');
-}
-
-startInput.addEventListener('change', calculate);
-endInput.addEventListener('change', calculate);
-
-swapBtn.addEventListener('click', function() {
-  const tmp = startInput.value;
-  startInput.value = endInput.value;
-  endInput.value = tmp;
-  calculate();
-});
+document.getElementById('start').addEventListener('change', update);
+document.getElementById('end').addEventListener('change', update);
 </script>
 </body>
 </html>
